@@ -33,7 +33,7 @@ unsigned long entryPrintStatus = 0;
 
 // ================= EVENTS =================
 #define NBR_EVENTS 4
-String possibleEvents[NBR_EVENTS] = {"cricket", "assignment", "studying", "ID_CARD"};
+String possibleEvents[NBR_EVENTS] = {"coding", "assignment", "studying", "anime"};
 
 // ESP32 pin numbers
 byte LEDpins[NBR_EVENTS] = {2, 21, 27, 26};
