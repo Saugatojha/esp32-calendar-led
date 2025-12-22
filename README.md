@@ -3,7 +3,6 @@
 > A student-friendly IoT reminder device that syncs with Google Calendar to help manage daily tasks through visual LED notifications.
 
 ![WhatsApp Image 2025-12-20 at 7 02 39 PM](https://github.com/user-attachments/assets/feb77f48-77d4-4091-a4db-2679b510c16c)
-(https://github.com/user-attachments/assets/a70dbab3-5f5d-4864-b274-a48f8de619d1)
 
 ## 💡 Why I Built This
 
