@@ -158,9 +158,9 @@ Alternative Timeline:
 | ESP32 Development Board | 1         | Any variant (DevKit, NodeMCU)                                                                               |
 | LEDs                    | 4         | Any color (5mm recommended)                                                                                 |
 | Push Buttons            | 4         | Tactile push buttons                                                                                        |
-| Resistors               | 4         | **350Ω recommended**<br>⚠️ I used 300Ω - LEDs are too bright!<br>💡 Use **350Ω for comfortable brightness** |
-| Breadboard              | 1         | Small breadboard works fine<br>💡 **Tip:** Larger breadboard = less messy, no extra jumpers needed!         |
-| Jumper Wires            | As needed | Male-to-Male, Male-to-Female, Female-to-Female                                                              |
+| Resistors               | 4         | **350Ω recommended**<br>⚠️ I used 300Ω - LEDs are too bright!<br>💡 Use **350Ω for less brightness** |
+| Breadboard              | 1         | Small breadboard works fine<br>💡 **Tip:** Larger breadboard = less messy, less jumpers needed!         |
+| Jumper Wires            | As needed | Male-to-Male, Male-to-Female                                                         |
 | USB-C Cable             | 1         | For power & programming                                                                                     |
 
 ### 📝 My Build Notes:
