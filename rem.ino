@@ -1,56 +1,44 @@
-/* ESP32 Google Calendar Event Fetcher with Auto LED Shutoff
-   Modified to automatically turn off LED when switch is pressed
-   ESP32 adaptation with auto-shutoff feature
+/*
+  ESP32 Google Calendar LED Task Notifier
+  FINAL DEBUGGED VERSION
 */
 
-// ================= DEBUG MACROS =================
-#define DEBUG
-#ifdef DEBUG
-  #define DPRINT(...)   Serial.print(__VA_ARGS__)
-  #define DPRINTLN(...) Serial.println(__VA_ARGS__)
-#else
-  #define DPRINT(...)
-  #define DPRINTLN(...)
-#endif
-
-// ================= ESP32 LIBRARIES =================
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-// ================= NETWORK CREDENTIALS =================
+// ================= WIFI =================
 const char* ssid = "CG2.4";
 const char* password = "9762883635";
 
 // ================= GOOGLE SCRIPT =================
-const char* GScriptId = "AKfycbzZ0vizBiytS18-95X-HLDD_CdzU-C1M12fCNySlQzV5No6HPfzsdQzHn1Ei7k7fxVmlw";
-String url = String("https://script.google.com/macros/s/AKfycbzZ0vizBiytS18-95X-HLDD_CdzU-C1M12fCNySlQzV5No6HPfzsdQzHn1Ei7k7fxVmlw/exec");
+const char* url =
+"https://script.google.com/macros/s/AKfycbyqO6b24IM84_rb2qCX40YlSb27AyPyg_h3zFcucvPMe0V4Yo2Qvd83vKxKInejYy0xoA/exec";
 
 // ================= TIMING =================
-#define UPDATETIME 10000  // 10 seconds
-unsigned long entryCalendar = 0;
-unsigned long entryPrintStatus = 0;
+#define CALENDAR_INTERVAL 10000
+#define STATUS_INTERVAL   2000
 
-// ================= EVENTS =================
+unsigned long lastCalendarCheck = 0;
+unsigned long lastStatusPrint = 0;
+
+// ================= TASK SETUP =================
 #define NBR_EVENTS 4
-String possibleEvents[NBR_EVENTS] = {"coding", "assignment", "studying", "anime"};
 
-// ESP32 pin numbers
-byte LEDpins[NBR_EVENTS] = {2, 21, 27, 26};
-byte switchPins[NBR_EVENTS] = {25, 33, 32, 19};
-
-// ================= TASK STATE =================
-enum TaskState {
-  none,
-  due,
-  done
+String possibleEvents[NBR_EVENTS] = {
+  "coding",
+  "assignment",
+  "studying",
+  "anime"
 };
 
-TaskState taskState[NBR_EVENTS];
+byte LEDpins[NBR_EVENTS]    = {2, 21, 27, 26};
+byte switchPins[NBR_EVENTS] = {25, 33, 32, 19};
 
-// ================= AUTO SHUTOFF TIMER =================
-#define AUTO_SHUTOFF_DELAY 2000  // 2 seconds after pressing button
-unsigned long doneTime[NBR_EVENTS];  // Track when task was marked done
+// ================= STATES =================
+enum TaskState { NONE, DUE, DONE };
+TaskState taskState[NBR_EVENTS];
+bool acknowledged[NBR_EVENTS];
 
 // ================= GLOBALS =================
 String calendarData = "";
@@ -61,155 +49,143 @@ HTTPClient https;
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  
-  connectToWiFi();
-  
+
+  Serial.println("\n=== ESP32 CALENDAR TASK SYSTEM ===");
+
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting WiFi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println("\nWiFi Connected");
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+
   for (int i = 0; i < NBR_EVENTS; i++) {
     pinMode(LEDpins[i], OUTPUT);
     digitalWrite(LEDpins[i], LOW);
+
     pinMode(switchPins[i], INPUT_PULLUP);
-    taskState[i] = none;
-    doneTime[i] = 0;
+
+    taskState[i] = NONE;
+    acknowledged[i] = false;
   }
 }
 
 // ================= LOOP =================
 void loop() {
-  if (millis() - entryCalendar > UPDATETIME) {
+  if (millis() - lastCalendarCheck >= CALENDAR_INTERVAL) {
     getCalendar();
-    entryCalendar = millis();
+    lastCalendarCheck = millis();
   }
-  
-  manageStatus();
-  setActivePins();
-  
-  if (millis() - entryPrintStatus > 2000) {
+
+  manageTasks();
+  updateLEDs();
+
+  if (millis() - lastStatusPrint >= STATUS_INTERVAL) {
     printStatus();
-    entryPrintStatus = millis();
+    lastStatusPrint = millis();
   }
 }
 
-// ================= WIFI =================
-void connectToWiFi() {
-  Serial.print("Connecting to WiFi: ");
-  Serial.println(ssid);
-  
-  WiFi.begin(ssid, password);
-  
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  
-  Serial.println("\nWiFi connected");
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
-}
-
-// ================= GOOGLE CALENDAR FETCH =================
+// ================= GOOGLE CALENDAR =================
 void getCalendar() {
-  Serial.println("\nRequesting Google Calendar data...");
-  
-  client.setInsecure();  // REQUIRED for Google HTTPS
-  
+  Serial.println("\n--- Fetching Calendar ---");
+
+  client.setInsecure();
+
   if (!https.begin(client, url)) {
-    Serial.println("HTTPS begin failed");
+    Serial.println("HTTPS begin FAILED");
     return;
   }
-  
-  https.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  
+
+  https.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+
   int httpCode = https.GET();
-  
+  Serial.print("HTTP Code: ");
+  Serial.println(httpCode);
+
   if (httpCode == HTTP_CODE_OK) {
     calendarData = https.getString();
-    Serial.println("Calendar Data:");
+    calendarData.toLowerCase();
+    calendarData.trim();
+
+    Serial.print("RAW CALENDAR DATA => ");
     Serial.println(calendarData);
   } else {
-    Serial.print("HTTP Error: ");
-    Serial.println(httpCode);
+    Serial.println("Calendar request FAILED");
+    calendarData = "";
   }
-  
+
   https.end();
 }
 
-// ================= STATUS MANAGEMENT (MODIFIED) =================
-void manageStatus() {
+// ================= TASK MANAGER =================
+void manageTasks() {
   for (int i = 0; i < NBR_EVENTS; i++) {
+
+    bool eventExists = taskHere(i);
+    bool buttonPressed = (digitalRead(switchPins[i]) == LOW);
+
     switch (taskState[i]) {
-      case none:
-        // Event appears in calendar - turn LED ON
-        if (taskHere(i)) {
-          taskState[i] = due;
-          Serial.print("Task ");
-          Serial.print(possibleEvents[i]);
-          Serial.println(" is DUE!");
+
+      case NONE:
+        if (eventExists && !acknowledged[i]) {
+          taskState[i] = DUE;
+          Serial.println("TASK DUE -> " + possibleEvents[i]);
         }
         break;
-        
-      case due:
-        // Two ways to turn OFF:
-        // 1. Button pressed (manual completion)
-        if (digitalRead(switchPins[i]) == LOW) {
-          taskState[i] = done;
-          doneTime[i] = millis();
-          Serial.print("Task ");
-          Serial.print(possibleEvents[i]);
-          Serial.println(" marked DONE by button!");
+
+      case DUE:
+        if (buttonPressed) {
+          delay(200); // debounce
+          taskState[i] = DONE;
+          acknowledged[i] = true;
+          Serial.println("TASK ACKNOWLEDGED -> " + possibleEvents[i]);
         }
-        // 2. Event disappeared from calendar (time ended) - AUTO OFF
-        else if (!taskHere(i)) {
-          taskState[i] = none;
-          digitalWrite(LEDpins[i], LOW);
-          Serial.print("Task ");
-          Serial.print(possibleEvents[i]);
-          Serial.println(" ended in calendar - LED AUTO OFF!");
+        else if (!eventExists) {
+          taskState[i] = NONE;
+          acknowledged[i] = false;
         }
         break;
-        
-      case done:
-        // Reset after delay OR if event disappears from calendar
-        if (!taskHere(i) || (millis() - doneTime[i] > AUTO_SHUTOFF_DELAY)) {
-          taskState[i] = none;
-          digitalWrite(LEDpins[i], LOW);
-          Serial.print("Task ");
-          Serial.print(possibleEvents[i]);
-          Serial.println(" reset to NONE");
+
+      case DONE:
+        if (!eventExists) {
+          taskState[i] = NONE;
+          acknowledged[i] = false;
+          Serial.println("TASK CLEARED -> " + possibleEvents[i]);
         }
         break;
     }
   }
 }
 
-// ================= LED CONTROL (MODIFIED) =================
-void setActivePins() {
+// ================= LED CONTROL =================
+void updateLEDs() {
   for (int i = 0; i < NBR_EVENTS; i++) {
-    // LED ON only when due, OFF for done and none
-    if (taskState[i] == due) {
-      digitalWrite(LEDpins[i], HIGH);
-    } else {
-      digitalWrite(LEDpins[i], LOW);
-    }
+    digitalWrite(LEDpins[i],
+      taskState[i] == DUE ? HIGH : LOW);
   }
 }
 
 // ================= STATUS PRINT =================
 void printStatus() {
+  Serial.println("\n----- TASK STATUS -----");
   for (int i = 0; i < NBR_EVENTS; i++) {
-    Serial.print("Task ");
     Serial.print(possibleEvents[i]);
-    Serial.print(": ");
-    
-    switch(taskState[i]) {
-      case none: Serial.println("NONE"); break;
-      case due: Serial.println("DUE (LED ON)"); break;
-      case done: Serial.println("DONE (LED OFF)"); break;
-    }
+    Serial.print(" : ");
+
+    if (taskState[i] == NONE) Serial.println("NONE");
+    else if (taskState[i] == DUE) Serial.println("DUE (LED ON)");
+    else Serial.println("DONE (ACK)");
   }
-  Serial.println("-------------------");
 }
 
-// ================= EVENT SEARCH =================
+// ================= SEARCH =================
 bool taskHere(int task) {
-  return (calendarData.indexOf(possibleEvents[task]) >= 0);
+  if (calendarData.length() == 0) return false;
+  return calendarData.indexOf(possibleEvents[task]) != -1;
 }
