@@ -244,7 +244,7 @@ MIT License - Free to use, modify, and distribute
 
 ## 📞 Contact
 
-**Saugato Jha**
+**Saugat Ojha*
 
 * GitHub: [@Saugatojha](https://github.com/Saugatojha)
 * Project: [esp32-calendar-led](https://github.com/Saugatojha/esp32-calendar-led)
