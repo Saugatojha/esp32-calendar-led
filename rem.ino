@@ -7,13 +7,13 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-// ================= WIFI =================
-const char* ssid = "CG2.4";
-const char* password = "9762883635";
-
-// ================= GOOGLE SCRIPT =================
-const char* url =
-"https://script.google.com/macros/s/AKfycbyqO6b24IM84_rb2qCX40YlSb27AyPyg_h3zFcucvPMe0V4Yo2Qvd83vKxKInejYy0xoA/exec";
+// ================= WIFI + GOOGLE SCRIPT =================
+// Your Wi-Fi name/password and the Apps Script URL live in secrets.h (not committed).
+// Copy secrets.example.h to secrets.h and fill in your own values.
+#include "secrets.h"
+const char* ssid = WIFI_SSID;
+const char* password = WIFI_PASSWORD;
+const char* url = CALENDAR_SCRIPT_URL;
 
 // ================= TIMING =================
 #define CALENDAR_INTERVAL 10000
